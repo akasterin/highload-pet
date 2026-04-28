@@ -1,0 +1,29 @@
+stages:
+  - lint
+  - build
+
+# 1. Проверяем код линтером (Ruff)
+lint-backend:
+  stage: lint
+  image: python:3.9-slim
+  script:
+    - pip install ruff
+    - ruff check backend/main.py
+
+# 2. Собираем Docker-образ
+build-backend:
+  stage: build
+  image: docker:20.10.16
+  services:
+    - docker:dind # Docker-in-Docker, нужен для сборки образов внутри CI
+  variables:
+    DOCKER_DRIVER: overlay2
+  script:
+    # Логинимся в реестр GitLab (переменные подставятся сами)
+    - echo "$CI_REGISTRY_PASSWORD" | docker login $CI_REGISTRY -u $CI_REGISTRY_USER --password-stdin
+    # Собираем образ с тегом (например, backend:latest)
+    - docker build -t $CI_REGISTRY_IMAGE/backend:latest ./backend
+    # Пушим его в хранилище
+    - docker push $CI_REGISTRY_IMAGE/backend:latest
+  only:
+    - main # Собираем только при пуше в ветку main
